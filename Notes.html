@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>365-Day Task & Note Calendar</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50; /* Green */
+            --secondary-color: #2196F3; /* Blue */
+            --bg-color: #f4f4f9;
+            --urgent-color: #f44336; /* Red */
+            --important-color: #ff9800; /* Orange */
+            --fine-color: #8bc34a; /* Light Green */
+            --not-priority-color: #9e9e9e; /* Grey */
+        }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 0;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .controls, .calendar-view {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+        }
+        /* --- Task Form & Controls --- */
+        .controls h2 {
+            margin-top: 0;
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        #task-form label, #task-form input, #task-form select, #task-form textarea {
+            display: block;
+            width: 100%;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+        #task-form input:not([type="submit"]), #task-form select, #task-form textarea {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #task-form textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        #task-form button {
+            background-color: var(--secondary-color);
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        #task-form button:hover {
+            background-color: #0d8bf2;
+        }
+        /* --- Calendar View --- */
+        .calendar-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .calendar-nav button {
+            background: none;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .calendar-nav button:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        #calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            text-align: center;
+        }
+        .day-header {
+            font-weight: bold;
+            padding: 10px 0;
+            background-color: #f0f0f0;
+            border-radius: 4px 4px 0 0;
+        }
+        .day-cell {
+            border: 1px solid #ddd;
+            padding: 5px;
+            min-height: 80px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border-radius: 4px;
+            text-align: left;
+            position: relative;
+        }
+        .day-cell:hover {
+            background-color: #e9e9e9;
+        }
+        .current-day {
+            background-color: #c8e6c9 !important; /* Light primary color */
+            border: 2px solid var(--primary-color);
+        }
+        .date-number {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        .task-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 3px;
+            position: absolute;
+            top: 5px;
+            right: 5px;
+        }
+        .has-tasks {
+            /* border-left: 5px solid var(--secondary-color); */
+        }
+        /* Task Priorities Styling */
+        .priority-urgent { background-color: var(--urgent-color); }
+        .priority-important { background-color: var(--important-color); }
+        .priority-fine { background-color: var(--fine-color); }
+        .priority-not-priority { background-color: var(--not-priority-color); }
+
+        /* --- Task List Modal --- */
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed;
+            z-index: 10;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(2px);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 10% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 600px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .close-btn:hover, .close-btn:focus {
+            color: #000;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        #task-list li {
+            list-style: none;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-left: 5px solid;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .task-urgent { border-left-color: var(--urgent-color); }
+        .task-important { border-left-color: var(--important-color); }
+        .task-fine { border-left-color: var(--fine-color); }
+        .task-not-priority { border-left-color: var(--not-priority-color); }
+        .task-actions button {
+            margin-left: 5px;
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .task-actions .edit-btn { background-color: var(--secondary-color); color: white; }
+        .task-actions .delete-btn { background-color: var(--urgent-color); color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🗓️ Task & Note Calendar</h1>
+    </div>
+
+    <div class="container">
+        <div class="controls">
+            <h2>➕ Add/Edit Task</h2>
+            <form id="task-form">
+                <input type="hidden" id="task-id" value="">
+
+                <label for="task-date">Date (Required, up to 365 days):</label>
+                <input type="date" id="task-date" required>
+
+                <label for="task-title">Title:</label>
+                <input type="text" id="task-title" required placeholder="e.g., Project Meeting">
+
+                <label for="task-priority">Priority:</label>
+                <select id="task-priority" required>
+                    <option value="urgent">Urgent</option>
+                    <option value="important">Important</option>
+                    <option value="fine" selected>Fine</option>
+                    <option value="not-priority">Not a Priority</option>
+                </select>
+
+                <label for="task-notes">Notes:</label>
+                <textarea id="task-notes" placeholder="Detailed notes about the task/event..."></textarea>
+
+                <button type="submit" id="submit-btn">Add Task</button>
+            </form>
+        </div>
+
+        <div class="calendar-view">
+            <div class="calendar-nav">
+                <button id="prev-month"> &lt; Previous </button>
+                <h2 id="current-month-year"></h2>
+                <button id="next-month"> Next &gt; </button>
+            </div>
+
+            <div id="calendar-grid">
+                <div class="day-header">Sun</div>
+                <div class="day-header">Mon</div>
+                <div class="day-header">Tue</div>
+                <div class="day-header">Wed</div>
+                <div class="day-header">Thu</div>
+                <div class="day-header">Fri</div>
+                <div class="day-header">Sat</div>
+                </div>
+        </div>
+    </div>
+
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 id="modal-date-title">Tasks for: </h2>
+            <ul id="task-list">
+                </ul>
+        </div>
+    </div>
+
+    <script>
+        const DATE_LIMIT_DAYS = 365; // Your 365-day limit
+        let currentCalendarDate = new Date(); // Date object to track the currently viewed month
+
+        // --- DOM Elements ---
+        const calendarGrid = document.getElementById('calendar-grid');
+        const monthYearTitle = document.getElementById('current-month-year');
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        const taskForm = document.getElementById('task-form');
+        const modal = document.getElementById('taskModal');
+        const closeBtn = document.querySelector('.close-btn');
+        const modalDateTitle = document.getElementById('modal-date-title');
+        const taskList = document.getElementById('task-list');
+        const submitBtn = document.getElementById('submit-btn');
+
+        // --- Task Data Management ---
+
+        /**
+         * Loads tasks from localStorage.
+         * Structure: { "YYYY-MM-DD": [ {id: ..., title: ..., priority: ...}, ... ], ... }
+         * @returns {Object} The task object.
+         */
+        const loadTasks = () => {
+            try {
+                const tasks = localStorage.getItem('taskCalendarTasks');
+                return tasks ? JSON.parse(tasks) : {};
+            } catch (e) {
+                console.error("Error loading tasks from localStorage", e);
+                return {};
+            }
+        };
+
+        /**
+         * Saves the task object to localStorage.
+         * @param {Object} tasks - The task object to save.
+         */
+        const saveTasks = (tasks) => {
+            try {
+                localStorage.setItem('taskCalendarTasks', JSON.stringify(tasks));
+            } catch (e) {
+                console.error("Error saving tasks to localStorage", e);
+            }
+        };
+
+        let tasks = loadTasks();
+
+        // --- Date Helper Functions ---
+
+        /**
+         * Formats a Date object to a 'YYYY-MM-DD' string for use as a key.
+         * @param {Date} date - The date object.
+         * @returns {string} The formatted date string.
+         */
+        const formatDateKey = (date) => {
+            const d = new Date(date);
+            let month = '' + (d.getMonth() + 1);
+            let day = '' + d.getDate();
+            const year = d.getFullYear();
+
+            if (month.length < 2) month = '0' + month;
+            if (day.length < 2) day = '0' + day;
+
+            return [year, month, day].join('-');
+        };
+
+        /**
+         * Checks if a date is within the 365-day limit from today.
+         * @param {string} dateKey - 'YYYY-MM-DD' string.
+         * @returns {boolean} True if within limit, false otherwise.
+         */
+        const isDateWithinLimit = (dateKey) => {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const targetDate = new Date(dateKey);
+            const diffTime = targetDate.getTime() - today.getTime();
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            // Allow today (diffDays >= 0) up to 365 days in the future (diffDays <= 365)
+            return diffDays >= 0 && diffDays <= DATE_LIMIT_DAYS;
+        };
+
+        // --- Calendar Rendering ---
+
+        /**
+         * Renders the calendar grid for the currentCalendarDate.
+         */
+        const renderCalendar = () => {
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth(); // 0-indexed
+
+            // Clear previous cells, keeping day headers
+            const dayCells = calendarGrid.querySelectorAll('.day-cell');
+            dayCells.forEach(cell => cell.remove());
+
+            // 1. Determine first day of the month and total days
+            const firstDayOfMonth = new Date(year, month, 1).getDay(); // 0 = Sunday, 1 = Monday, ...
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            // 2. Update Month/Year title
+            monthYearTitle.textContent = new Date(year, month).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+            // 3. Create empty cells for the start of the week
+            for (let i = 0; i < firstDayOfMonth; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.classList.add('day-cell');
+                emptyCell.style.border = 'none';
+                emptyCell.style.backgroundColor = '#f9f9f9';
+                emptyCell.style.cursor = 'default';
+                calendarGrid.appendChild(emptyCell);
+            }
+
+            // 4. Create day cells
+            const todayKey = formatDateKey(new Date());
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month, day);
+                const dateKey = formatDateKey(date);
+                const cell = document.createElement('div');
+                cell.classList.add('day-cell');
+                cell.dataset.date = dateKey; // Store the date key
+
+                // Add date number
+                const dateNum = document.createElement('span');
+                dateNum.classList.add('date-number');
+                dateNum.textContent = day;
+                cell.appendChild(dateNum);
+
+                // Highlight today
+                if (dateKey === todayKey) {
+                    cell.classList.add('current-day');
+                }
+
+                // Check for tasks and add indicators
+                const dayTasks = tasks[dateKey];
+                if (dayTasks && dayTasks.length > 0) {
+                    cell.classList.add('has-tasks');
+                    // Get highest priority for indicator color
+                    const priorities = dayTasks.map(t => t.priority);
+                    let indicatorClass = '';
+                    if (priorities.includes('urgent')) indicatorClass = 'priority-urgent';
+                    else if (priorities.includes('important')) indicatorClass = 'priority-important';
+                    else if (priorities.includes('fine')) indicatorClass = 'priority-fine';
+                    else if (priorities.includes('not-priority')) indicatorClass = 'priority-not-priority';
+
+                    const indicator = document.createElement('span');
+                    indicator.classList.add('task-indicator', indicatorClass);
+                    cell.appendChild(indicator);
+                }
+
+                // Add click listener to view/manage tasks
+                cell.addEventListener('click', () => showDayTasks(dateKey));
+
+                calendarGrid.appendChild(cell);
+            }
+        };
+
+        // --- Task Form Handling (CRUD) ---
+
+        /**
+         * Handles form submission for adding or editing a task.
+         * @param {Event} e - The form submit event.
+         */
+        const handleFormSubmit = (e) => {
+            e.preventDefault();
+
+            const taskId = document.getElementById('task-id').value;
+            const dateKey = document.getElementById('task-date').value;
+            const title = document.getElementById('task-title').value.trim();
+            const priority = document.getElementById('task-priority').value;
+            const notes = document.getElementById('task-notes').value.trim();
+
+            if (!isDateWithinLimit(dateKey)) {
+                 alert(`The selected date must be within ${DATE_LIMIT_DAYS} days from today.`);
+                 return;
+            }
+
+            if (!tasks[dateKey]) {
+                tasks[dateKey] = [];
+            }
+
+            if (taskId) {
+                // EDIT Task
+                let task = tasks[dateKey].find(t => t.id === taskId);
+                if (task) {
+                    task.title = title;
+                    task.priority = priority;
+                    task.notes = notes;
+                }
+                submitBtn.textContent = 'Add Task'; // Reset button text
+            } else {
+                // ADD New Task
+                const newTask = {
+                    id: Date.now().toString(), // Simple unique ID
+                    title,
+                    priority,
+                    notes,
+                    date: dateKey // Store date for easy reference
+                };
+                tasks[dateKey].push(newTask);
+            }
+
+            saveTasks(tasks);
+            resetForm();
+            renderCalendar();
+            // Re-render modal if it's open for the same date
+            if(modal.style.display === 'block' && modalDateTitle.dataset.date === dateKey) {
+                showDayTasks(dateKey);
+            }
+        };
+        taskForm.addEventListener('submit', handleFormSubmit);
+
+        /** Resets the form fields. */
+        const resetForm = () => {
+            taskForm.reset();
+            document.getElementById('task-id').value = '';
+            submitBtn.textContent = 'Add Task';
+        };
+
+        // --- Modal & Task List Functions ---
+
+        /**
+         * Populates and shows the modal with tasks for a specific day.
+         * @param {string} dateKey - 'YYYY-MM-DD' string of the selected day.
+         */
+        const showDayTasks = (dateKey) => {
+            const date = new Date(dateKey + 'T00:00:00'); // Ensure date is correct
+            modalDateTitle.textContent = `Tasks for: ${date.toDateString()}`;
+            modalDateTitle.dataset.date = dateKey; // Store the date for reference
+            taskList.innerHTML = '';
+
+            const dayTasks = tasks[dateKey] || [];
+
+            if (dayTasks.length === 0) {
+                const li = document.createElement('li');
+                li.textContent = "No tasks or notes for this day.";
+                li.style.borderLeft = 'none';
+                li.style.backgroundColor = 'transparent';
+                taskList.appendChild(li);
+            } else {
+                dayTasks.forEach(task => {
+                    const li = document.createElement('li');
+                    li.classList.add(`task-${task.priority}`);
+                    li.innerHTML = `
+                        <div>
+                            <strong>${task.title}</strong>
+                            <p style="margin: 3px 0; font-size: 0.9em; color: #555;">(${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)})</p>
+                            <p style="margin: 3px 0; font-size: 0.9em;">${task.notes}</p>
+                        </div>
+                        <div class="task-actions">
+                            <button class="edit-btn" data-id="${task.id}" data-date="${dateKey}">Edit</button>
+                            <button class="delete-btn" data-id="${task.id}" data-date="${dateKey}">Delete</button>
+                        </div>
+                    `;
+                    taskList.appendChild(li);
+                });
+
+                // Add event listeners to the dynamically created buttons
+                taskList.querySelectorAll('.edit-btn').forEach(button => {
+                    button.addEventListener('click', (e) => editTask(e.target.dataset.id, e.target.dataset.date));
+                });
+                taskList.querySelectorAll('.delete-btn').forEach(button => {
+                    button.addEventListener('click', (e) => deleteTask(e.target.dataset.id, e.target.dataset.date));
+                });
+            }
+
+            modal.style.display = 'block';
+        };
+
+        /**
+         * Fills the form with task data for editing.
+         * @param {string} taskId - The ID of the task to edit.
+         * @param {string} dateKey - The date key of the task.
+         */
+        const editTask = (taskId, dateKey) => {
+            const task = tasks[dateKey].find(t => t.id === taskId);
+            if (task) {
+                document.getElementById('task-id').value = taskId;
+                document.getElementById('task-date').value = dateKey;
+                document.getElementById('task-title').value = task.title;
+                document.getElementById('task-priority').value = task.priority;
+                document.getElementById('task-notes').value = task.notes;
+                submitBtn.textContent = 'Save Changes';
+                modal.style.display = 'none'; // Close modal
+            }
+        };
+
+        /**
+         * Deletes a task by ID.
+         * @param {string} taskId - The ID of the task to delete.
+         * @param {string} dateKey - The date key of the task.
+         */
+        const deleteTask = (taskId, dateKey) => {
+            if (confirm('Are you sure you want to delete this task?')) {
+                tasks[dateKey] = tasks[dateKey].filter(t => t.id !== taskId);
+
+                // Remove the date key if no tasks are left
+                if (tasks[dateKey].length === 0) {
+                    delete tasks[dateKey];
+                }
+
+                saveTasks(tasks);
+                renderCalendar();
+                showDayTasks(dateKey); // Re-render modal to show updated list
+            }
+        };
+
+        // --- Navigation and Initialization ---
+
+        /** Moves the calendar to the previous month. */
+        prevMonthBtn.addEventListener('click', () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        /** Moves the calendar to the next month. */
+        nextMonthBtn.addEventListener('click', () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        // Close Modal Handlers
+        closeBtn.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+        window.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+
+        // Set the max date input based on the 365-day limit on initial load
+        const setDateLimit = () => {
+            const today = new Date();
+            const maxDate = new Date();
+            maxDate.setDate(today.getDate() + DATE_LIMIT_DAYS);
+            
+            const dateInput = document.getElementById('task-date');
+            dateInput.min = formatDateKey(today);
+            dateInput.max = formatDateKey(maxDate);
+        }
+
+        // Initialize the app
+        const init = () => {
+            setDateLimit();
+            renderCalendar();
+        };
+
+        init();
+    </script>
+
+</body>
+</html>
